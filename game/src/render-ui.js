@@ -30,7 +30,7 @@ export function button(ctx, ui, id, x, y, w, h, label, opts = {}) {
 export function drawHeader(ctx, S, ui) {
   panel(ctx, 12, 8, 1256, 56, 'rgba(18,13,40,0.94)');
   text(ctx, '🏮 LANTERNFALL TACTICS', 28, 30, 25, '#ffd76a', 'left', true);
-  text(ctx, 'THE RULE: fight in lantern light = +20 hit, +2 dmg — darkness steals your aim!', 28, 53, 14.5, '#ffe9a8', 'left', true);
+  text(ctx, 'THE RULE: lantern light +20 hit/+2 dmg · LINK allies strike together · red arrows = intent', 28, 53, 14, '#ffe9a8', 'left', true);
   const right = S.screen === 'battle'
     ? `${S.map.name} · Round ${S.round} · ${S.phase === 'player' ? 'YOUR TURN' : S.phase.toUpperCase()}`
     : 'Turn-based grid tactics';
@@ -42,14 +42,24 @@ export function drawHeader(ctx, S, ui) {
 
 export function drawTurnStrip(ctx, S) {
   panel(ctx, 12, 68, 712, 30, 'rgba(22,17,44,0.88)');
-  text(ctx, 'TURN ORDER', 24, 83, 12, '#ffd76a', 'left', true);
-  let x = 118;
-  for (const u of S.turnOrder.filter(u => u.hp > 0).slice(0, 11)) {
+  text(ctx, 'TURN', 22, 83, 12.5, '#ffd76a', 'left', true);
+  text(ctx, 'ORDER', 22, 94, 8.5, '#c9b8ff', 'left', true);
+  let x = 62;
+  const order = S.turnOrder.filter(u => u.hp > 0).slice(0, 12);
+  const activeUid = (S.units.find(u => u.uid === S.selectedId) || order.find(u => u.side === 'hero' && !u.acted) || order[0])?.uid;
+  for (const u of order) {
     const done = u.side === 'hero' && u.acted;
-    ctx.fillStyle = done ? 'rgba(70,66,96,0.9)' : u.side === 'hero' ? '#2e6a4a' : '#7a2e2e';
-    rr(ctx, x, 73, 50, 20, 6); ctx.fill();
-    ctx.fillStyle = u.cloak; ctx.beginPath(); ctx.arc(x + 11, 83, 6.5, 0, 7); ctx.fill();
-    text(ctx, u.name.split(' ').pop().slice(0, 6), x + 31, 84, 9.5, '#ffffff', 'center', true);
+    const active = u.uid === activeUid;
+    ctx.fillStyle = done ? 'rgba(70,66,96,0.92)' : u.side === 'hero' ? '#2e7a4a' : '#8a2e2e';
+    rr(ctx, x, 71, 51, 24, 7); ctx.fill();
+    if (active) { ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 2.6; rr(ctx, x, 71, 51, 24, 7); ctx.stroke(); }
+    ctx.fillStyle = u.cloak; ctx.beginPath(); ctx.arc(x + 10, 80, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x + 10, 80, 6, 0, 7); ctx.stroke();
+    const tag = u.boss ? 'BOSS' : u.name.replace(/^THE /, '').split(' ').pop().slice(0, 4).toUpperCase();
+    text(ctx, tag, x + 34, 80, 10.5, '#ffffff', 'center', true);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; rr(ctx, x + 5, 89, 41, 4, 2); ctx.fill();
+    ctx.fillStyle = u.side === 'hero' ? '#8affc1' : '#ffb8a8';
+    rr(ctx, x + 5, 89, Math.max(3, 41 * u.hp / u.maxHp), 4, 2); ctx.fill();
     x += 54;
   }
 }
@@ -61,7 +71,7 @@ export function drawFooterCounts(ctx) {
     `${c.classes} CLASSES`, `${c.skills} SKILLS`, `${MAPS.length} MAPS`, `${c.enemies} ENEMY KINDS`,
     `${c.bosses} BOSSES`, `${c.items} ITEMS`, `${c.events} SPECIAL EVENTS`, `${c.modes} MODES`, `${c.difficulties} DIFFICULTIES`,
   ];
-  text(ctx, parts.join('  ·  '), 640, 767, 16.5, '#ffd76a', 'center', true);
+  text(ctx, parts.join('  ·  ') + '  ·  LINK COMBOS  ·  INTENT ARROWS', 640, 767, 15, '#ffd76a', 'center', true);
 }
 
 export function drawBattlePanel(ctx, S, ui) {
@@ -78,8 +88,17 @@ export function drawBattlePanel(ctx, S, ui) {
     text(ctx, sel.side === 'hero' ? (CLASSES.find(c => c.id === sel.classId)?.role || '') : sel.boss ? '★ BOSS — defeat it!' : 'Enemy — click to forecast, click again to attack', x + 96, y + 34, 13, '#c9d4ff');
     text(ctx, `HP ${sel.hp}/${sel.maxHp}   ATK ${sel.atk + sel.atkBuff}   DEF ${sel.def}   MOVE ${sel.move + sel.moveBuff}   RANGE ${sel.range}   HIT ${sel.hit}`, x + 96, y + 56, 14.5, '#ffe9a8', 'left', true);
     const lit = isLit(S, sel.x, sel.y);
-    text(ctx, `${terrainAt(S, sel.x, sel.y).name}: ${terrainAt(S, sel.x, sel.y).desc} · ${lit ? '☀ IN LANTERN LIGHT (+20 hit)' : '🌑 IN DARKNESS (-15 hit)'}`, x + 16, y + 84, 13.5, lit ? '#ffe9a8' : '#9fb4ff', 'left', true);
-    y += 100;
+    text(ctx, `${terrainAt(S, sel.x, sel.y).name}: ${terrainAt(S, sel.x, sel.y).desc} · ${lit ? '☀ IN LANTERN LIGHT (+20 hit)' : '🌑 IN DARKNESS (-15 hit)'}`, x + 16, y + 80, 13.5, lit ? '#ffe9a8' : '#9fb4ff', 'left', true);
+    const statusBits = [];
+    if (sel.shield > 0) statusBits.push(`⛨ shield ${sel.shield}`);
+    if (sel.burn > 0) statusBits.push(`🔥 BURNING ${sel.burn} rounds (-3/round)`);
+    if (sel.poison > 0) statusBits.push(`☠ POISONED ${sel.poison} rounds (-2 through shields)`);
+    if (sel.stun > 0) statusBits.push('✦ STUNNED (skips a turn)');
+    const intent = sel.side === 'enemy' ? (S.intents || {})[sel.uid] : null;
+    const intentTarget = intent ? S.units.find(u => u.uid === intent.targetUid) : null;
+    if (intentTarget) statusBits.push(`🎯 hunts ${intentTarget.name}: -${intent.dmg} at ${intent.hit}%${intent.lethal ? ' — LETHAL!' : ''}`);
+    text(ctx, statusBits.length ? statusBits.join('   ·   ') : 'No status effects · park allies beside foes to LINK', x + 16, y + 98, 13, statusBits.length ? '#ffb8a8' : '#8a94b8', 'left', true);
+    y += 110;
     if (sel.side === 'hero' && !sel.acted && S.phase === 'player') {
       text(ctx, 'SKILLS (click, then click a target)', x + 16, y, 13, '#ffd76a', 'left', true); y += 18;
       (SKILLS[sel.classId] || []).forEach((sk, i) => {
@@ -113,22 +132,28 @@ export function drawBattlePanel(ctx, S, ui) {
   const target = S.units.find(u => u.uid === S.forecastId && u.hp > 0);
   if (sel && target && sel.side === 'hero' && target.side === 'enemy') {
     const f = forecast(S, sel, target);
-    panel(ctx, x + 12, y, w - 24, 118, 'rgba(58,22,30,0.95)');
-    text(ctx, `⚔ FORECAST: ${sel.name} → ${target.name}`, x + 28, y + 20, 16, '#ffd76a', 'left', true);
-    text(ctx, `${f.dmg}`, x + 70, y + 62, 40, f.lethal ? '#ff5a4a' : '#ffffff', 'center', true);
-    text(ctx, 'damage', x + 70, y + 88, 12, '#c9d4ff', 'center');
-    text(ctx, `${f.hit}%`, x + 190, y + 62, 34, f.lit ? '#8affc1' : '#ff9a8a', 'center', true);
-    text(ctx, f.lit ? 'hit (in light ☀)' : 'hit (darkness 🌑)', x + 190, y + 88, 12, '#c9d4ff', 'center');
-    text(ctx, `${f.crit}% crit`, x + 310, y + 56, 19, '#ffd76a', 'center', true);
-    text(ctx, f.canCounter ? `counter -${f.counterDmg} HP` : 'no counter', x + 310, y + 82, 13.5, '#ffb8a8', 'center', true);
+    panel(ctx, x + 12, y, w - 24, 148, 'rgba(58,22,30,0.96)');
+    text(ctx, `⚔ FORECAST: ${sel.name} → ${target.name}`, x + 28, y + 19, 16, '#ffd76a', 'left', true);
+    text(ctx, `${f.dmg}`, x + 66, y + 56, 38, f.lethal ? '#ff5a4a' : '#ffffff', 'center', true);
+    text(ctx, 'damage', x + 66, y + 80, 12, '#c9d4ff', 'center');
+    text(ctx, `${f.hit}%`, x + 172, y + 56, 32, f.lit ? '#8affc1' : '#ff9a8a', 'center', true);
+    text(ctx, f.lit ? 'hit (light ☀)' : 'hit (dark 🌑)', x + 172, y + 80, 12, '#c9d4ff', 'center');
+    text(ctx, `${f.crit}% crit`, x + 282, y + 50, 18, '#ffd76a', 'center', true);
+    text(ctx, f.canCounter ? `counter -${f.counterDmg}` : 'no counter', x + 282, y + 74, 13.5, '#ffb8a8', 'center', true);
     if (f.lethal) {
-      ctx.fillStyle = '#c22e22'; rr(ctx, x + 396, y + 34, 104, 40, 9); ctx.fill();
-      text(ctx, '☠ LETHAL!', x + 448, y + 55, 18, '#ffffff', 'center', true);
+      ctx.fillStyle = '#c22e22'; rr(ctx, x + 392, y + 30, 112, 42, 9); ctx.fill();
+      text(ctx, '☠ LETHAL!', x + 448, y + 52, 18, '#ffffff', 'center', true);
     } else {
-      text(ctx, `foe HP ${target.hp} → ${Math.max(0, target.hp - f.dmg)}`, x + 440, y + 55, 14.5, '#ffffff', 'center', true);
+      text(ctx, `foe ${target.hp} → ${Math.max(0, target.hp - f.total)} HP`, x + 448, y + 52, 15, '#ffffff', 'center', true);
     }
-    text(ctx, 'Click the enemy again to attack!', x + 264, y + 106, 12.5, '#ffe9a8', 'center', true);
-    y += 128;
+    if (f.comboDmg > 0) {
+      text(ctx, `⚡ LINK: ${f.comboName} beside the foe adds -${f.comboDmg} · total ${f.total} damage`, x + 28, y + 102, 14, '#ffd76a', 'left', true);
+    } else {
+      text(ctx, '⚡ No LINK: park an ally beside the foe for a follow-up strike', x + 28, y + 102, 13.5, '#c9b8ff', 'left', true);
+    }
+    text(ctx, f.mods.join(' · '), x + 28, y + 123, 12.5, '#b8ffd8', 'left', true);
+    text(ctx, 'Click the enemy again to attack!', x + 264, y + 140, 12, '#ffe9a8', 'center', true);
+    y += 156;
   }
   // cursor terrain + log
   const cur = S.cursor, terr = terrainAt(S, cur.x, cur.y), occ = unitAt(S, cur.x, cur.y);
@@ -137,7 +162,7 @@ export function drawBattlePanel(ctx, S, ui) {
   panel(ctx, x + 12, y, w - 24, 88, 'rgba(14,11,34,0.9)');
   text(ctx, 'BATTLE LOG', x + 28, y + 15, 12.5, '#ffd76a', 'left', true);
   S.log.slice(0, 3).forEach((line, i) => {
-    const words = line.length > 72 ? line.slice(0, 72) + '…' : line;
+    const words = line.length > 62 ? line.slice(0, 62) + '…' : line;
     text(ctx, '• ' + words, x + 28, y + 36 + i * 20, 12.5, i === 0 ? '#ffffff' : '#b8c2e8');
   });
   y += 96;
@@ -153,100 +178,111 @@ export function drawBattlePanel(ctx, S, ui) {
       text(ctx, `${h.hp}/${h.maxHp}`, hx + 222, hy, 11.5, '#c9d4ff', 'center', true);
     });
   }
-  // below-board action hint
-  panel(ctx, 12, 626, 712, 106, 'rgba(22,17,44,0.92)');
-  text(ctx, 'HOW TO PLAY: click hero → blue tile = move → red enemy = forecast → click again = attack.', 28, 648, 14.5, '#ffe9a8', 'left', true);
-  text(ctx, 'Keys: arrows = cursor · Enter = select/confirm · 1/2/3 = skills · W = wait · E = end turn · Esc = cancel · M = sound', 28, 672, 13, '#c9d4ff');
-  text(ctx, `Event this map (round 3): ${EVENTS.find(e => e.id === S.map.event)?.name} — ${EVENTS.find(e => e.id === S.map.event)?.desc}`, 28, 696, 13.5, '#ffb8e2', 'left', true);
-  text(ctx, `Mode: ${S.mode} · Difficulty: ${S.diff.name} (${S.diff.desc}) · Light radius ${isLit(S, 0, 0) ? '' : ''}${S.lightBonus ? '+' + S.lightBonus + ' (festival)' : '2'}${S.storm ? ' · 🌑 GLOAM STORM: -15 hit' : ''}`, 28, 718, 13, '#9fb4ff');
+  // below-board action hint (shrinks when the event strip is showing)
+  const hintY = S.eventBanner ? 664 : 626;
+  panel(ctx, 12, hintY, 712, 732 - hintY, 'rgba(22,17,44,0.92)');
+  text(ctx, 'HOW TO PLAY: click hero → blue tile = move → red foe = forecast → click again = attack ⚡LINK', 28, hintY + 18, 13.5, '#ffe9a8', 'left', true);
+  text(ctx, 'Keys: arrows cursor · Enter confirm · 1/2/3 skills · W wait · E end turn · Esc cancel · M sound', 28, hintY + 38, 12.5, '#c9d4ff');
+  if (!S.eventBanner) {
+    text(ctx, `Event this map (round 3): ${EVENTS.find(e => e.id === S.map.event)?.name} — ${EVENTS.find(e => e.id === S.map.event)?.desc}`, 28, hintY + 62, 13.5, '#ffb8e2', 'left', true);
+    text(ctx, `Mode: ${S.mode}${S.mode === 'bossrush' ? ` wave ${S.rushWave + 1}/5` : ''} · Difficulty: ${S.diff.name} · Light radius ${2 + S.lightBonus}${S.storm ? ' · 🌑 GLOAM STORM -15 hit' : ''}${S.blizzard ? ' · ❄ BLIZZARD -10 hit' : ''} · Red arrows show who each foe hunts`, 28, hintY + 86, 12.5, '#9fb4ff');
+  } else {
+    text(ctx, `Mode: ${S.mode}${S.mode === 'bossrush' ? ` wave ${S.rushWave + 1}/5` : ''} · ${S.diff.name} · light radius ${2 + S.lightBonus} · red arrows = enemy intent`, 28, hintY + 56, 12.5, '#9fb4ff');
+  }
   void BOARD; void tileAt;
 }
 
 export function drawCampaign(ctx, S, ui) {
   panel(ctx, 12, 106, 1256, 626);
-  text(ctx, '🗺 CAMPAIGN — 18 maps. Click an unlocked map to fight it. ★ = cleared.', 36, 134, 21, '#ffd76a', 'left', true);
+  text(ctx, '🗺 CAMPAIGN — 24 maps: dusk, frost, caldera, tide, sky. Click a map to fight. ★ = cleared.', 36, 130, 20, '#ffd76a', 'left', true);
   MAPS.forEach((m, i) => {
     const col = i % 6, row = Math.floor(i / 6);
-    const x = 36 + col * 204, y = 156 + row * 128, locked = i >= S.profile.unlocked;
+    const x = 36 + col * 204, y = 146 + row * 100, locked = i >= S.profile.unlocked;
     const cleared = S.profile.cleared[i];
-    ctx.fillStyle = locked ? 'rgba(48,44,72,0.95)' : cleared ? 'rgba(38,84,54,0.95)' : 'rgba(52,40,96,0.95)';
-    rr(ctx, x, y, 192, 116, 11); ctx.fill();
-    ctx.strokeStyle = i === S.mapIdx ? '#ffd76a' : 'rgba(200,190,255,0.4)'; ctx.lineWidth = i === S.mapIdx ? 3 : 1.6;
-    rr(ctx, x, y, 192, 116, 11); ctx.stroke();
-    text(ctx, locked ? `🔒 ${m.name}` : `${cleared ? '★ ' : ''}${m.name}`, x + 12, y + 20, 14.5, '#ffffff', 'left', true);
-    text(ctx, objectiveText(m), x + 12, y + 44, 12.5, '#c9d4ff');
-    text(ctx, `${m.foes.length} foes · event: ${EVENTS.find(e => e.id === m.event)?.name}`, x + 12, y + 66, 11.5, '#ffb8e2');
-    // mini map preview
+    const bossMap = m.foes.some(([id]) => id.startsWith('boss'));
+    ctx.fillStyle = locked ? 'rgba(48,44,72,0.95)' : cleared ? 'rgba(38,84,54,0.95)' : bossMap ? 'rgba(92,36,44,0.96)' : 'rgba(52,40,96,0.95)';
+    rr(ctx, x, y, 192, 92, 11); ctx.fill();
+    ctx.strokeStyle = i === S.mapIdx ? '#ffd76a' : bossMap ? 'rgba(255,138,122,0.75)' : 'rgba(200,190,255,0.4)';
+    ctx.lineWidth = i === S.mapIdx ? 3 : 1.6;
+    rr(ctx, x, y, 192, 92, 11); ctx.stroke();
+    text(ctx, locked ? `🔒 ${m.name}` : `${cleared ? '★ ' : ''}${bossMap ? '★ ' : ''}${m.name}`, x + 10, y + 16, 13, '#ffffff', 'left', true);
+    text(ctx, objectiveText(m), x + 10, y + 35, 11.5, '#c9d4ff');
+    text(ctx, `${m.foes.length} foes · ⚡${EVENTS.find(e => e.id === m.event)?.name}`, x + 10, y + 52, 11, '#ffb8e2');
     m.rows.forEach((r, ry) => {
       for (let rx = 0; rx < r.length; rx++) {
         const ch = r[rx];
-        ctx.fillStyle = ch === 'W' ? '#2a6a9a' : ch === 'F' ? '#2e6a3d' : ch === 'L' ? '#ffd76a' : ch === 'S' ? '#57d9a8' : ch === 'R' || ch === 'T' ? '#8a94a8' : 'rgba(255,255,255,0.16)';
-        ctx.fillRect(x + 12 + rx * 9, y + 78 + ry * 4.2, 7.5, 3.4);
+        ctx.fillStyle = ch === 'W' || ch === '~' ? '#2a8ab0' : ch === 'F' ? '#2e6a3d' : ch === 'L' ? '#ffd76a'
+          : ch === 'S' ? '#57d9a8' : ch === 'X' ? '#ff8a3d' : ch === 'P' ? '#c8ccd9'
+          : ch === 'R' || ch === 'T' ? '#8a94a8' : 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x + 10 + rx * 9.5, y + 60 + ry * 3.6, 8, 3);
       }
     });
-    if (!locked) ui.buttons.push({ id: `map-${i}`, x, y, w: 192, h: 116 });
+    if (!locked) ui.buttons.push({ id: `map-${i}`, x, y, w: 192, h: 92 });
   });
   const y = 552;
-  text(ctx, 'MODE:', 36, y + 18, 15, '#ffd76a', 'left', true);
-  MODES.forEach((m, i) => button(ctx, ui, `mode-${m.id}`, 110 + i * 300, y, 286, 38, `${m.name} — ${m.desc}`, { size: 12.5, active: S.mode === m.id }));
-  text(ctx, 'DIFFICULTY:', 36, y + 66, 15, '#ffd76a', 'left', true);
-  DIFFICULTIES.forEach((d, i) => button(ctx, ui, `diff-${d.id}`, 150 + i * 300, y + 48, 286, 38, `${d.name} — ${d.desc}`, { size: 12.5, active: S.difficulty === d.id }));
-  button(ctx, ui, 'tab-battle', 36, y + 100, 220, 42, '⚔ Back to battle', { size: 15, active: true });
-  button(ctx, ui, 'daily-start', 272, y + 100, 320, 42, '📅 Play Daily Seed map', { size: 15 });
-  button(ctx, ui, 'skirmish-start', 608, y + 100, 320, 42, '🎲 Random Skirmish', { size: 15 });
+  text(ctx, 'MODE:', 36, y + 17, 14, '#ffd76a', 'left', true);
+  MODES.forEach((m, i) => button(ctx, ui, `mode-${m.id}`, 104 + i * 288, y, 276, 36, `${m.name} — ${m.desc}`, { size: 12.5, active: S.mode === m.id }));
+  text(ctx, 'LEVEL:', 36, y + 61, 14, '#ffd76a', 'left', true);
+  DIFFICULTIES.forEach((d, i) => button(ctx, ui, `diff-${d.id}`, 104 + i * 288, y + 44, 276, 36, `${d.name} — ${d.desc}`, { size: 12, active: S.difficulty === d.id }));
+  button(ctx, ui, 'tab-battle', 36, y + 92, 220, 42, '⚔ Back to battle', { size: 15, active: true });
+  button(ctx, ui, 'daily-start', 268, y + 92, 300, 42, '📅 Play Daily Seed', { size: 15 });
+  button(ctx, ui, 'skirmish-start', 580, y + 92, 300, 42, '🎲 Random Skirmish', { size: 15 });
+  button(ctx, ui, 'bossrush-start', 892, y + 92, 352, 42, `👑 BOSS RUSH — 5 bosses${S.profile.rushBest ? ` (best wave ${S.profile.rushBest})` : ''}`, { size: 15 });
 }
 
 export function drawRoster(ctx, S, ui) {
   panel(ctx, 12, 106, 1256, 626);
-  text(ctx, '👥 ROSTER — 12 classes, 36 skills. Click to pick your squad of 6 (gold ring = in squad).', 36, 134, 21, '#ffd76a', 'left', true);
+  text(ctx, '👥 ROSTER — 16 classes, 48 skills. Click to pick your squad of 6 (gold = in squad).', 36, 130, 20, '#ffd76a', 'left', true);
   CLASSES.forEach((c, i) => {
     const col = i % 4, row = Math.floor(i / 4);
-    const x = 36 + col * 308, y = 156 + row * 168;
+    const x = 36 + col * 308, y = 146 + row * 132;
     const inSquad = S.profile.squad.includes(c.id);
     const L = S.profile.levels[c.id] || { lv: 1, xp: 0 };
     ctx.fillStyle = inSquad ? 'rgba(74,58,24,0.96)' : 'rgba(40,32,76,0.95)';
-    rr(ctx, x, y, 296, 156, 12); ctx.fill();
+    rr(ctx, x, y, 296, 124, 12); ctx.fill();
     ctx.strokeStyle = inSquad ? '#ffd76a' : 'rgba(200,190,255,0.4)'; ctx.lineWidth = inSquad ? 3 : 1.6;
-    rr(ctx, x, y, 296, 156, 12); ctx.stroke();
-    drawUnitFigure(ctx, { ...c, side: 'hero', hp: c.hp, maxHp: c.hp, shield: 0, stun: 0, acted: false, flash: 0 }, x + 44, y + 104, 1.15, { hpBar: false });
-    text(ctx, `${c.name} Lv${L.lv}`, x + 86, y + 22, 16, '#ffffff', 'left', true);
-    text(ctx, c.role, x + 86, y + 43, 12.5, '#c9d4ff');
-    text(ctx, `HP ${c.hp} ATK ${c.atk} DEF ${c.def} MOV ${c.move} RNG ${c.range}`, x + 86, y + 64, 12.5, '#ffe9a8', 'left', true);
-    (SKILLS[c.id] || []).forEach((sk, si) => text(ctx, `• ${sk.name} (${sk.kind})`, x + 86, y + 86 + si * 19, 12, '#b8ffd8'));
-    text(ctx, `XP ${L.xp}/100`, x + 86, y + 146, 11.5, '#9fb4ff');
-    ui.buttons.push({ id: `class-${c.id}`, x, y, w: 296, h: 156 });
+    rr(ctx, x, y, 296, 124, 12); ctx.stroke();
+    drawUnitFigure(ctx, { ...c, side: 'hero', hp: c.hp, maxHp: c.hp, shield: 0, stun: 0, burn: 0, poison: 0, acted: false, flash: 0 }, x + 42, y + 100, 1.14, { hpBar: false });
+    text(ctx, `${c.name} Lv${L.lv}`, x + 82, y + 18, 15.5, '#ffffff', 'left', true);
+    text(ctx, c.role, x + 82, y + 37, 11.5, '#c9d4ff');
+    text(ctx, `HP ${c.hp} · ATK ${c.atk} · DEF ${c.def} · MOV ${c.move} · RNG ${c.range}`, x + 82, y + 55, 11.5, '#ffe9a8', 'left', true);
+    (SKILLS[c.id] || []).forEach((sk, si) => text(ctx, `• ${sk.name} (${sk.kind}, CD ${sk.cd})`, x + 82, y + 73 + si * 16, 11.5, '#b8ffd8'));
+    text(ctx, `XP ${L.xp}/100`, x + 82, y + 116, 11, '#9fb4ff');
+    ui.buttons.push({ id: `class-${c.id}`, x, y, w: 296, h: 124 });
   });
-  button(ctx, ui, 'tab-battle', 36, 672, 260, 44, '⚔ Back to battle', { size: 15, active: true });
-  text(ctx, `Squad: ${S.profile.squad.length}/6 — changes apply to the next battle you start.`, 320, 694, 14.5, '#ffe9a8', 'left', true);
+  button(ctx, ui, 'tab-battle', 36, 682, 260, 42, '⚔ Back to battle', { size: 15, active: true });
+  text(ctx, `Squad: ${S.profile.squad.length}/6 — ${S.profile.squad.map(id => CLASSES.find(c => c.id === id)?.name.split(' ').pop()).join(' · ')}`, 320, 703, 14, '#ffe9a8', 'left', true);
 }
 
 export function drawShop(ctx, S, ui) {
   panel(ctx, 12, 106, 1256, 626);
-  text(ctx, `🛒 SHOP & CODEX — 12 items · 🪙 ${S.profile.coins} coins. Permanent gear applies to the selected hero class in Roster order.`, 36, 134, 20, '#ffd76a', 'left', true);
+  text(ctx, `🛒 SHOP & CODEX — 18 items · 9 events · 🪙 ${S.profile.coins} coins`, 36, 130, 20, '#ffd76a', 'left', true);
   ITEMS.forEach((item, i) => {
-    const col = i % 4, row = Math.floor(i / 4);
-    const x = 36 + col * 308, y = 156 + row * 118;
+    const col = i % 6, row = Math.floor(i / 6);
+    const x = 36 + col * 208, y = 146 + row * 100;
     const owned = S.profile.inventory[item.id] || 0;
     const afford = S.profile.coins >= item.price;
-    ctx.fillStyle = 'rgba(40,32,76,0.95)'; rr(ctx, x, y, 296, 106, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(40,32,76,0.95)'; rr(ctx, x, y, 196, 92, 11); ctx.fill();
     ctx.strokeStyle = afford ? 'rgba(255,215,106,0.55)' : 'rgba(140,140,170,0.4)'; ctx.lineWidth = 1.8;
-    rr(ctx, x, y, 296, 106, 12); ctx.stroke();
-    text(ctx, item.kind.startsWith('perm') ? '✦' : item.kind === 'heal' ? '🧪' : item.kind === 'aoe' ? '💣' : '🏮', x + 30, y + 34, 26, '#ffffff', 'center');
-    text(ctx, item.name, x + 58, y + 24, 16, '#ffffff', 'left', true);
-    text(ctx, item.desc, x + 58, y + 46, 13, '#c9d4ff');
-    text(ctx, owned ? `Owned ×${owned}` : 'Not owned', x + 58, y + 68, 12.5, '#8affc1');
-    button(ctx, ui, `buy-${item.id}`, x + 176, y + 58, 108, 36, `Buy 🪙${item.price}`, { size: 13.5, disabled: !afford });
+    rr(ctx, x, y, 196, 92, 11); ctx.stroke();
+    const icon = item.kind.startsWith('perm') ? '✦' : item.kind === 'heal' || item.kind === 'cure' ? '🧪'
+      : item.kind.includes('aoe') ? '💣' : item.kind === 'revive' ? '🪶' : item.kind === 'flare' ? '🏮' : '🎒';
+    text(ctx, icon, x + 24, y + 26, 22, '#ffffff', 'center');
+    text(ctx, item.name, x + 46, y + 18, 13, '#ffffff', 'left', true);
+    text(ctx, item.desc, x + 12, y + 42, 11, '#c9d4ff');
+    text(ctx, owned ? `Owned ×${owned}` : '—', x + 12, y + 74, 11.5, '#8affc1', 'left', true);
+    button(ctx, ui, `buy-${item.id}`, x + 104, y + 56, 82, 30, `🪙${item.price}`, { size: 13, disabled: !afford });
   });
-  const y = 522;
-  text(ctx, 'SPECIAL EVENTS (fire on round 3, real effects):', 36, y, 15, '#ffd76a', 'left', true);
+  const y = 458;
+  text(ctx, 'SPECIAL EVENTS — 9 of them, firing on round 3 with real effects:', 36, y, 15, '#ffd76a', 'left', true);
   EVENTS.forEach((ev, i) => {
-    const x = 36 + (i % 3) * 410, yy = y + 16 + Math.floor(i / 3) * 52;
-    panel(ctx, x, yy, 396, 44, 'rgba(58,26,52,0.92)');
-    text(ctx, `⚡ ${ev.name}`, x + 14, yy + 15, 13.5, '#ffb8e2', 'left', true);
-    text(ctx, ev.desc, x + 14, yy + 33, 11.5, '#f2d8ec');
+    const x = 36 + (i % 3) * 410, yy = y + 14 + Math.floor(i / 3) * 48;
+    panel(ctx, x, yy, 396, 42, 'rgba(58,26,52,0.92)');
+    text(ctx, `⚡ ${ev.name}`, x + 14, yy + 14, 13, '#ffb8e2', 'left', true);
+    text(ctx, ev.desc, x + 14, yy + 31, 11, '#f2d8ec');
   });
-  button(ctx, ui, 'tab-battle', 36, 672, 260, 44, '⚔ Back to battle', { size: 15, active: true });
-  text(ctx, 'Win battles and loot chests (C tiles) for coins. Items are used from the battle panel.', 320, 694, 14, '#c9d4ff');
+  button(ctx, ui, 'tab-battle', 36, 678, 260, 42, '⚔ Back to battle', { size: 15, active: true });
+  text(ctx, 'Win battles and loot chests for coins. Permanent gear (✦) equips your first squad hero.', 320, 699, 13.5, '#c9d4ff');
 }
 
 export function drawHelp(ctx, S, ui) {
@@ -254,15 +290,16 @@ export function drawHelp(ctx, S, ui) {
   text(ctx, '❓ HOW TO PLAY — Lanternfall Tactics', 36, 140, 24, '#ffd76a', 'left', true);
   const lines = [
     ['Goal', 'Win the map objective: rout foes, defeat the boss, seize the shrine (S), survive, or protect the keeper.'],
-    ['THE RULE', 'Lantern light (gold tiles near lanterns/shrines): +20 hit, +2 damage. Darkness: -15 hit. Rogues crit in the dark.'],
-    ['Move', 'Click a hero, then a blue tile. Forest slows you, rivers/rocks block, bridges cross, spikes hurt, chests pay coins.'],
-    ['Attack', 'Click a red-ringed enemy to see the forecast (damage / hit% / crit / counter / LETHAL), click again to strike.'],
-    ['Skills', '3 per class (36 total): damage, area, heal, shield, haste, stun, drain, rally, cleanse — with cooldowns. Keys 1/2/3.'],
-    ['Terrain', 'Forest +2 DEF · Hill +1 range & +3 dmg · Fort +3 DEF · Shrine heals · Lantern = light. Positioning wins battles.'],
-    ['Events', 'Round 3 fires the map event: Ambush, Arrow Rain, Lantern Festival, Gate Opens, Gloam Storm, or Boss Raid.'],
-    ['Enemy AI', 'Foes hunt weak heroes, take lethal shots, use light and high ground. Legend difficulty focus-fires.'],
-    ['Progress', 'XP levels heroes up; coins buy 12 items (potions to permanent gear); clearing maps unlocks the next of 18.'],
-    ['Modes', 'Campaign (18 maps) · Skirmish (random map) · Daily Seed (same map for everyone today). 3 difficulties.'],
+    ['THE RULE', 'Lantern light: +20 hit, +2 damage. Darkness: -15 hit. Rogues crit in the dark.'],
+    ['LINK combo', 'An ally standing beside your target follows up with a bonus strike — shown in the forecast before you commit.'],
+    ['Intent', 'Red dashed arrows telegraph who each foe hunts next and for how much. Move the target, break the plan.'],
+    ['Move', 'Click a hero, then a blue tile. Forest/ford slow you, rivers/rocks block, ember cracks burn, chests pay coins.'],
+    ['Attack', 'Click a red-bracketed enemy: forecast shows damage / hit% / crit / counter / LINK / every modifier / LETHAL.'],
+    ['Skills', '3 per class (48 total): burn, poison, push, chain lightning, stun, drain, rally, cleanse… with cooldowns.'],
+    ['Status', '🔥 burn -3/round · ☠ poison -2 through shields · ⛨ shield absorbs · ✦ stun skips a turn. Cleanse cures all.'],
+    ['Terrain', 'Forest +2 DEF · Hill +range/dmg · High ledge +15 hit · Ford -10 hit · Fort +3 DEF · Shrine heals · Lantern = light.'],
+    ['Events', 'Round 3 fires 1 of 9 events: Ambush, Arrow Rain, Festival, Gate, Storm, Boss Raid, Blizzard, Eruption, Tide Surge.'],
+    ['Modes', 'Campaign (24 maps) · Skirmish · Daily Seed · Boss Rush (5 bosses back to back). 3 difficulties, AI hunts weak heroes.'],
     ['Keys', 'Arrows cursor · Enter select/confirm · W wait · E end turn · Esc cancel · M sound on/off.'],
   ];
   lines.forEach(([k, v], i) => {

@@ -17,6 +17,9 @@ export const TERRAIN = {
   '^': { name:'Spikes',   move:1, def:0, desc:'Trap: 5 damage on entry' },
   'C': { name:'Chest',    move:1, def:0, desc:'Step on it: loot coins' },
   'G': { name:'Gate',     move:1, def:1, desc:'The old gate' },
+  '~': { name:'Shallow Ford', move:2, def:0, desc:'Wading: slow, -10 hit attacking' },
+  'X': { name:'Ember Crack', move:1, def:0, desc:'Entry: 4 dmg + BURN 2 rounds' },
+  'P': { name:'High Ledge', move:2, def:2, desc:'Elevation: +15 hit, +2 dmg, +2 DEF' },
 };
 
 const M = (name, theme, objective, rows, foes, event, extra = {}) =>
@@ -77,6 +80,24 @@ export const MAPS = [
   M('18. The Last Lantern','night','boss',
     ['..F..L..F..','.HH.TTT.HH.','....TST....','.L..TGT..L.','..^^...^^..','..F.....F..','.C..L....C.','....F.F....'],
     [['boss3',8,3],['wraith',7,2],['wraith',7,5],['duelist',9,4],['priest_e',10,2]], 'storm'),
+  M('19. Frostfall Shelf','frost','rout',
+    ['..P..F..P..','.F..~~~..F.','..L.~~~.L..','....~~~....','.P..~~~..P.','..F.~~~.F..','.C..~~~..C.','....F..F...'],
+    [['frostimp',8,1],['frostimp',9,5],['drowned',8,3],['sniper',10,2],['harpy',7,6]], 'blizzard'),
+  M('20. Caldera Rim','caldera','boss',
+    ['..X..L..X..','.PP.....PP.','..X..FF..X.','....XXX....','.L..X.X..L.','..F..X..F..','.C..XXX..C.','....F..F...'],
+    [['boss4',8,3],['cinderimp',9,2],['serpent',7,5],['cinderimp',9,6],['pyre',10,4]], 'eruption'),
+  M('21. Tideglass Harbor','tide','seize',
+    ['..F.WW..P..','.L..~~..L..','....~~..F..','.P..~~..S..','....~~.....','..F.~~..^^.','.C..~~..C..','....L..F...'],
+    [['revenant',8,2],['revenant',8,5],['drowned',9,3],['archer_e',10,1],['harpy',7,6],['raider',9,6]], 'tidesurge'),
+  M('22. Orchard of Bells','orchard','protect',
+    ['F..L.FF.L.F','..FF....FF.','.F..PP..F..','....SS.....','.L..^^..L..','..FF.PP.FF.','....C..C...','F..L....L.F'],
+    [['orchardwitch',8,2],['bellgolem',8,4],['spider',9,6],['shade',9,1],['hexer',10,5]], 'ambush'),
+  M('23. Skybridge Bastion','sky','survive',
+    ['.PP..WW..PP','..P..==..P.','.L...==..L.','..^^.==.^^.','....TTT....','.F..TST..F.','.C.......C.','....L..L...'],
+    [['harpy',8,1],['harpy',9,5],['sniper',10,3],['knight',7,4],['duelist',9,6]], 'arrows', { surviveRounds: 7 }),
+  M('24. Drowned Bell Throne','tide','boss',
+    ['..P..L..P..','.F..~~~..F.','..L.TTT.L..','....TST....','.P..~~~..P.','..F..X..F..','.C..~~~..C.','....F..F...'],
+    [['boss5',8,3],['drowned',7,2],['revenant',9,5],['bellgolem',7,6],['priest_e',10,2]], 'tidesurge'),
 ];
 
 export const THEMES = {
@@ -88,6 +109,11 @@ export const THEMES = {
   storm:  { sky:['#14142a','#2e2e5a','#5a6ab8'], ground:['#33424a','#27343c'], accent:'#b8c8ff' },
   mist:   { sky:['#1e2e33','#3d5a5e','#8ab8b0'], ground:['#33503e','#27402f'], accent:'#c8fff2' },
   night:  { sky:['#08081a','#141433','#33225e'], ground:['#26384a','#1c2c3a'], accent:'#ffd76a' },
+  frost:  { sky:['#1a2e4a','#3d6a9a','#a8d4f2'], ground:['#c8dcea','#aebfd2'], accent:'#ffffff' },
+  caldera:{ sky:['#1a0808','#5a1808','#e86a2a'], ground:['#4a2c20','#382016'], accent:'#ffb86a' },
+  tide:   { sky:['#0e2a4a','#1e6a8a','#7ad4e8'], ground:['#3d7a5e','#2e6249'], accent:'#b8fff2' },
+  orchard:{ sky:['#2a1e3d','#6a3a6a','#f2a8c8'], ground:['#4a7a3d','#3a6330'], accent:'#ffd6e2' },
+  sky:    { sky:['#2a3a6a','#5a7ac8','#c8dcff'], ground:['#5a6a8a','#485672'], accent:'#ffffff' },
 };
 
 export function mapByIndex(i) { return MAPS[((i % MAPS.length) + MAPS.length) % MAPS.length]; }

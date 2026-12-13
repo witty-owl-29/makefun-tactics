@@ -20,7 +20,7 @@ export function newProfile() {
   };
 }
 export function heroLevel(profile, classId) {
-  if (!profile.levels[classId]) profile.levels[classId] = { lv: 1, xp: 0, atk: 0, def: 0, hp: 0, move: 0, hit: 0 };
+  if (!profile.levels[classId]) profile.levels[classId] = { lv: 1, xp: 0, atk: 0, def: 0, hp: 0, move: 0, hit: 0, range: 0 };
   return profile.levels[classId];
 }
 
@@ -32,23 +32,27 @@ export function createBattle(profile, opts = {}) {
   const S = {
     screen: 'battle', mapIdx, map, mode: opts.mode || 'campaign', difficulty: diff.id, diff,
     round: 1, phase: 'player', units: [], selectedId: null, cursor: { x: 1, y: 3 },
-    log: [], floaters: [], eventBanner: null, eventFired: false, lightBonus: 0, storm: 0,
+    log: [], floaters: [], eventBanner: null, eventFired: false, lightBonus: 0, storm: 0, blizzard: 0,
     skillArmed: -1, itemArmed: null, forecastId: null, result: null, profile, rng,
-    turnOrder: [], shake: 0, startedAt: Date.now(),
+    turnOrder: [], shake: 0, startedAt: Date.now(), intents: {}, rushWave: opts.rushWave || 0,
   };
+  if (S.mode === 'bossrush') S.map = { ...map, name: `Boss Rush — Wave ${S.rushWave + 1} of 5`, objective: 'boss' };
   const spots = [[1,1],[1,3],[1,5],[2,2],[2,4],[0,3],[0,1],[0,5]];
   profile.squad.slice(0, 6).forEach((cid, i) => {
     const c = classById(cid), L = heroLevel(profile, cid);
     S.units.push(mkUnit('hero', c, spots[i][0], spots[i][1], {
       maxHp: c.hp + L.hp + (L.lv - 1) * 3, atk: c.atk + L.atk + (L.lv - 1), def: c.def + L.def,
-      move: c.move + L.move, hit: c.hit + L.hit, lv: L.lv, classId: cid,
+      move: c.move + L.move, hit: c.hit + L.hit, range: c.range + (L.range || 0), lv: L.lv, classId: cid,
     }));
   });
-  for (const [eid, x, y] of map.foes) {
+  const foeList = S.mode === 'bossrush'
+    ? [[BOSSES[S.rushWave % BOSSES.length].id, 8, 3], ['knight', 7, 2], ['cultist', 9, 5], ['hound', 7, 5]]
+    : map.foes;
+  for (const [eid, x, y] of foeList) {
     const e = enemyById(eid);
-    const scale = 1 + mapIdx * 0.045;
+    const scale = 1 + mapIdx * 0.02;
     S.units.push(mkUnit('enemy', e, x, y, {
-      maxHp: Math.round(e.hp * scale * diff.enemyHp), atk: e.atk + diff.enemyAtk + Math.floor(mapIdx / 6),
+      maxHp: Math.round(e.hp * scale * diff.enemyHp), atk: e.atk + diff.enemyAtk + Math.floor(mapIdx / 8),
       def: e.def, move: e.move, range: e.range, hit: e.hit, lv: 1 + Math.floor(mapIdx / 3),
       enemyId: eid, boss: BOSSES.some(b => b.id === eid),
     }));
@@ -58,7 +62,8 @@ export function createBattle(profile, opts = {}) {
       5, 3, { maxHp: 24, atk: 0, def: 3, move: 0, range: 0, hit: 0, lv: 1 }));
   }
   refreshTurnOrder(S);
-  log(S, `${map.name} — ${objectiveText(map)}. THE RULE: fight in lantern light (+20 hit, +2 dmg); darkness steals your aim.`);
+  computeIntents(S);
+  log(S, `${S.map.name} — ${objectiveText(S.map)}. THE RULE: fight in lantern light (+20 hit, +2 dmg); darkness steals your aim. Red arrows telegraph enemy intent; allies beside a foe LINK for a follow-up strike.`);
   return S;
 }
 function mkUnit(side, base, x, y, over) {
@@ -67,7 +72,7 @@ function mkUnit(side, base, x, y, over) {
     x, y, hp: over.maxHp, maxHp: over.maxHp, atk: over.atk, def: over.def, move: over.move,
     range: over.range ?? base.range, hit: over.hit, lv: over.lv || 1,
     classId: over.classId || null, enemyId: over.enemyId || null, boss: !!over.boss,
-    acted: false, moved: false, shield: 0, stun: 0, atkBuff: 0, moveBuff: 0, cds: [0,0,0], prevPos: null, flash: 0,
+    acted: false, moved: false, shield: 0, stun: 0, burn: 0, poison: 0, atkBuff: 0, moveBuff: 0, cds: [0,0,0], prevPos: null, flash: 0,
   };
 }
 export function log(S, msg) { S.log.unshift(msg); S.log = S.log.slice(0, 6); }
@@ -124,7 +129,7 @@ export function reachable(S, unit) {
   return out;
 }
 export function attackTiles(S, unit, from = unit) {
-  const rngBonus = tileAt(S, from.x, from.y) === 'H' ? 1 : 0;
+  const rngBonus = ['H', 'P'].includes(tileAt(S, from.x, from.y)) ? 1 : 0;
   const tiles = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const d = Math.abs(x - from.x) + Math.abs(y - from.y);
@@ -133,20 +138,70 @@ export function attackTiles(S, unit, from = unit) {
   return tiles;
 }
 
-// The forecast the player sees BEFORE committing: damage, hit, crit, counter.
+// LINK combo: allies of the attacker standing beside the defender strike
+// together — the strongest one adds a follow-up blow after the main hit.
+export function linkAllies(S, attacker, defender) {
+  return S.units.filter(u => u.hp > 0 && u.side === attacker.side && u.uid !== attacker.uid
+    && Math.abs(u.x - defender.x) + Math.abs(u.y - defender.y) === 1 && u.atk > 0);
+}
+export function linkDamage(S, attacker, defender) {
+  const allies = linkAllies(S, attacker, defender);
+  if (!allies.length) return { comboDmg: 0, comboName: null, comboCount: 0 };
+  const best = allies.sort((a, b) => b.atk - a.atk)[0];
+  return {
+    comboDmg: Math.max(1, Math.round((best.atk + best.atkBuff) * 0.45) - defender.def),
+    comboName: best.name, comboCount: allies.length,
+  };
+}
+
+// The forecast the player sees BEFORE committing: damage, hit, crit,
+// counter, LINK follow-up, and every modifier named in plain words.
 export function forecast(S, attacker, defender, from = attacker, power = 1) {
   const lit = isLit(S, attacker.x, attacker.y) || isLit(S, from.x, from.y);
-  const hill = tileAt(S, from.x, from.y) === 'H';
-  const dmg = Math.max(1, Math.round((attacker.atk + attacker.atkBuff + (lit ? 2 : 0) + (hill ? 3 : 0)) * power)
+  const fromTile = tileAt(S, from.x, from.y), defTile = tileAt(S, defender.x, defender.y);
+  const hill = fromTile === 'H', ledge = fromTile === 'P', ford = fromTile === '~';
+  const mods = [];
+  if (lit) mods.push('lantern light +20 hit/+2 dmg'); else mods.push('darkness -15 hit');
+  if (hill) mods.push('hill +3 dmg/+1 range');
+  if (ledge) mods.push('high ledge +15 hit/+2 dmg');
+  if (ford) mods.push('wading ford -10 hit');
+  if (defTile === 'F') mods.push('forest cover -10 hit');
+  if (S.storm > 0) mods.push('gloam storm -15 hit');
+  if (S.blizzard > 0) mods.push('blizzard -10 hit');
+  const dmg = Math.max(1, Math.round((attacker.atk + attacker.atkBuff + (lit ? 2 : 0) + (hill ? 3 : 0) + (ledge ? 2 : 0)) * power)
     - defender.def - terrainAt(S, defender.x, defender.y).def);
-  let hit = attacker.hit + (lit ? 20 : -15) - (S.storm > 0 ? 15 : 0);
-  if (tileAt(S, defender.x, defender.y) === 'F') hit -= 10;
+  let hit = attacker.hit + (lit ? 20 : -15) - (S.storm > 0 ? 15 : 0) - (S.blizzard > 0 ? 10 : 0)
+    + (ledge ? 15 : 0) - (ford ? 10 : 0);
+  if (defTile === 'F') hit -= 10;
   hit = Math.max(5, Math.min(100, hit));
   const crit = attacker.classId === 'rogue' && !lit ? 30 : 12;
+  const link = power === 1 ? linkDamage(S, attacker, defender) : { comboDmg: 0, comboName: null, comboCount: 0 };
+  const total = dmg + link.comboDmg;
   const d = Math.abs(defender.x - from.x) + Math.abs(defender.y - from.y);
-  const canCounter = defender.hp > dmg && d <= defender.range + (tileAt(S, defender.x, defender.y) === 'H' ? 1 : 0) && defender.atk > 0;
+  const canCounter = defender.hp > total && d <= defender.range + (defTile === 'H' ? 1 : 0) && defender.atk > 0 && defender.stun === 0;
   const counterDmg = canCounter ? Math.max(1, defender.atk - attacker.def - terrainAt(S, from.x, from.y).def) : 0;
-  return { dmg, hit, crit, lethal: dmg >= defender.hp, lit, hill, counterDmg, canCounter };
+  return { dmg, hit, crit, lethal: total >= defender.hp, lit, hill, ledge, ford, mods, counterDmg, canCounter, ...link, total };
+}
+
+// Enemy intent telegraph: who each foe will hunt next, with the forecast
+// damage if it can reach — drawn as red arrows so positioning is a choice.
+export function computeIntents(S) {
+  S.intents = {};
+  const targets = S.units.filter(u => u.hp > 0 && (u.side === 'hero' || u.side === 'keeper'));
+  if (!targets.length) return S.intents;
+  for (const foe of foes(S)) {
+    let best = null;
+    for (const t of targets) {
+      const d = dist(foe, t);
+      const reach = foe.move + foe.range + 1;
+      const f = forecast(S, foe, t, foe);
+      let score = -d * 10 + (d <= reach ? 60 + f.dmg : 0) + (f.lethal ? 80 : 0) + (t.side === 'keeper' ? 25 : 0);
+      if (S.diff.ai === 'ruthless') score += (30 - t.hp);
+      if (!best || score > best.score) best = { targetUid: t.uid, x: t.x, y: t.y, dmg: f.dmg, hit: f.hit, lethal: f.lethal && d <= reach, inReach: d <= reach, score };
+    }
+    if (best) S.intents[foe.uid] = best;
+  }
+  return S.intents;
 }
 
 function floater(S, x, y, text, color) { S.floaters.push({ x, y, text, color, t: 0 }); }
@@ -183,6 +238,7 @@ export function moveUnit(S, unit, x, y) {
   sfx.move();
   const t = tileAt(S, x, y);
   if (t === '^') { dealDamage(S, unit, 5, 'SPIKES -5'); log(S, `${unit.name} stepped on spikes! -5 HP.`); }
+  if (t === 'X') { dealDamage(S, unit, 4, 'EMBER -4'); unit.burn = Math.max(unit.burn, 2); floater(S, x, y, 'BURNING!', '#ffb86a'); log(S, `${unit.name} crossed an ember crack: -4 HP and BURNING for 2 rounds.`); }
   if (t === 'C') {
     const loot = 30 + Math.floor(S.rng() * 40);
     S.profile.coins += loot; floater(S, x, y, `+${loot} coins`, '#ffd76a'); sfx.coin();
@@ -190,6 +246,7 @@ export function moveUnit(S, unit, x, y) {
     log(S, `${unit.name} looted a chest: +${loot} coins.`);
   }
   if (t === 'S' && S.map.objective === 'seize' && unit.side === 'hero') return endBattle(S, true, 'Shrine seized!');
+  computeIntents(S);
   checkEnd(S);
   return true;
 }
@@ -211,6 +268,12 @@ export function attack(S, attacker, defender, power = 1, skillName = null) {
     dealDamage(S, defender, dmg, crit ? `CRIT -${dmg}` : `-${dmg}`);
     if (crit) sfx.crit(); else sfx.hit();
     log(S, `${attacker.name}${skillName ? ' used ' + skillName : ' hit'} ${defender.name} for ${dmg}${crit ? ' CRITICAL' : ''}.`);
+    if (defender.hp > 0 && f.comboDmg > 0) {
+      const linkHit = dealDamage(S, defender, f.comboDmg, `LINK -${f.comboDmg}`);
+      floater(S, defender.x, defender.y, 'LINK!', '#ffd76a');
+      log(S, `LINK! ${f.comboName} beside ${defender.name} followed up for ${linkHit}.`);
+      if (attacker.side === 'hero') gainXp(S, attacker, 6);
+    }
     if (defender.hp <= 0) onKill(S, attacker, defender);
     else if (f.canCounter && power === 1) {
       const back = dealDamage(S, attacker, f.counterDmg);
@@ -219,6 +282,7 @@ export function attack(S, attacker, defender, power = 1, skillName = null) {
     }
   }
   attacker.acted = true; attacker.moved = true; attacker.prevPos = null;
+  computeIntents(S);
   checkEnd(S);
   return f;
 }
@@ -235,11 +299,31 @@ export function useSkill(S, unit, idx, target) {
   unit.cds[idx] = skill.cd + 1;
   sfx.skill();
   const foesNear = foes(S).filter(e => dist(unit, e) <= Math.max(1, skill.rng));
-  if (skill.kind === 'power' || skill.kind === 'stun' || skill.kind === 'drain') {
+  if (['power', 'stun', 'drain', 'burn', 'poison', 'push', 'chain'].includes(skill.kind)) {
     if (!target) return false;
     const before = target.hp;
     attack(S, unit, target, skill.power, skill.name);
     if (skill.kind === 'stun' && target.hp > 0) { target.stun = 1; floater(S, target.x, target.y, 'STUNNED', '#c9b8ff'); log(S, `${target.name} is stunned and will skip a turn.`); }
+    if (skill.kind === 'burn' && target.hp > 0) { target.burn = Math.max(target.burn, 2); floater(S, target.x, target.y, 'BURNING!', '#ffb86a'); log(S, `${target.name} is BURNING: 3 damage a round for 2 rounds.`); }
+    if (skill.kind === 'poison' && target.hp > 0) { target.poison = Math.max(target.poison, 3); floater(S, target.x, target.y, 'POISONED!', '#8aff6a'); log(S, `${target.name} is POISONED: 2 damage a round through shields, 3 rounds.`); }
+    if (skill.kind === 'push' && target.hp > 0) {
+      const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
+      const nx = target.x + dx, ny = target.y + dy;
+      if ((dx || dy) && nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !unitAt(S, nx, ny) && terrainAt(S, nx, ny).move < 99) {
+        target.x = nx; target.y = ny; floater(S, nx, ny, 'PUSHED!', '#b8fff2');
+        log(S, `${skill.name} shoved ${target.name} onto ${terrainAt(S, nx, ny).name}.`);
+        if (tileAt(S, nx, ny) === 'X') { dealDamage(S, target, 4, 'EMBER -4'); target.burn = Math.max(target.burn, 2); }
+        if (target.hp <= 0) onKill(S, unit, target);
+      } else log(S, `${target.name} had nowhere to be pushed.`);
+    }
+    if (skill.kind === 'chain') {
+      const arcs = foes(S).filter(e => e.uid !== target.uid && Math.abs(e.x - target.x) + Math.abs(e.y - target.y) <= 1);
+      for (const v of arcs) {
+        const dmg = Math.max(1, Math.round(unit.atk * 0.6) - v.def);
+        dealDamage(S, v, dmg, `ARC -${dmg}`); if (v.hp <= 0) onKill(S, unit, v);
+      }
+      if (arcs.length) log(S, `${skill.name} arced into ${arcs.length} more ${arcs.length === 1 ? 'enemy' : 'enemies'}!`);
+    }
     if (skill.kind === 'drain') { const healed = Math.min(unit.maxHp - unit.hp, Math.round((before - target.hp) / 2)); unit.hp += healed; floater(S, unit.x, unit.y, `+${healed} HP`, '#8affc1'); }
   } else if (skill.kind === 'aoe') {
     const center = target || unit;
@@ -254,7 +338,7 @@ export function useSkill(S, unit, idx, target) {
   } else if (skill.kind === 'heal' || skill.kind === 'cleanse') {
     const ally = target && target.side === 'hero' ? target : unit;
     ally.hp = Math.min(ally.maxHp, ally.hp + skill.power);
-    if (skill.kind === 'cleanse') ally.stun = 0;
+    if (skill.kind === 'cleanse') { ally.stun = 0; ally.burn = 0; ally.poison = 0; }
     floater(S, ally.x, ally.y, `+${skill.power} HP`, '#8affc1'); sfx.heal();
     log(S, `${unit.name} used ${skill.name} on ${ally.name}: +${skill.power} HP.`);
     unit.acted = true; unit.moved = true;
@@ -287,7 +371,26 @@ export function useItem(S, unit, itemId, target) {
   else if (item.kind === 'haste') { unit.moveBuff += item.power; unit.moved = false; floater(S, unit.x, unit.y, `+${item.power} MOVE`, '#8affc1'); log(S, `${unit.name} drank ${item.name}.`); return true; }
   else if (item.kind === 'shield') { unit.shield += item.power; floater(S, unit.x, unit.y, `SHIELD ${item.power}`, '#8ad4ff'); }
   else if (item.kind === 'rally') { unit.atkBuff += item.power; floater(S, unit.x, unit.y, `+${item.power} ATK`, '#ffd76a'); }
-  else if (item.kind === 'cleanse') { unit.stun = 0; unit.shield += item.power; floater(S, unit.x, unit.y, 'CLEANSED', '#8affc1'); }
+  else if (item.kind === 'cleanse') { unit.stun = 0; unit.burn = 0; unit.poison = 0; unit.shield += item.power; floater(S, unit.x, unit.y, 'CLEANSED', '#8affc1'); }
+  else if (item.kind === 'cure') { unit.burn = 0; unit.poison = 0; unit.stun = 0; unit.hp = Math.min(unit.maxHp, unit.hp + item.power); floater(S, unit.x, unit.y, `CURED +${item.power}`, '#8affc1'); sfx.heal(); }
+  else if (item.kind === 'flare') { S.lightBonus += item.power; floater(S, unit.x, unit.y, 'LIGHT GROWS!', '#ffe9a8'); log(S, `${unit.name} lit a ${item.name}: light radius is now ${lightRadius(S)}.`); }
+  else if (item.kind === 'revive') {
+    const fallen = S.units.find(u => u.side === 'hero' && u.hp <= 0);
+    if (!fallen) { S.profile.inventory[itemId]++; log(S, 'No fallen hero to revive.'); return false; }
+    fallen.hp = Math.ceil(fallen.maxHp * item.power / 100); fallen.acted = true; fallen.burn = 0; fallen.poison = 0;
+    floater(S, fallen.x, fallen.y, 'REVIVED!', '#ffd76a'); sfx.heal();
+    log(S, `${fallen.name} rises again with ${fallen.hp} HP!`);
+  }
+  else if (item.kind === 'frostaoe' || item.kind === 'burnaoe') {
+    const center = target || unit;
+    for (const v of foes(S).filter(e => Math.abs(e.x - center.x) + Math.abs(e.y - center.y) <= 1)) {
+      dealDamage(S, v, item.power);
+      if (v.hp > 0 && item.kind === 'frostaoe') { v.stun = 1; floater(S, v.x, v.y, 'STUNNED', '#b8e2ff'); }
+      if (v.hp > 0 && item.kind === 'burnaoe') { v.burn = Math.max(v.burn, 2); floater(S, v.x, v.y, 'BURNING!', '#ffb86a'); }
+      if (v.hp <= 0) onKill(S, unit, v);
+    }
+    log(S, `${unit.name} threw a ${item.name}!`);
+  }
   else if (item.kind === 'aoe') {
     const center = target || unit;
     for (const v of foes(S).filter(e => Math.abs(e.x - center.x) + Math.abs(e.y - center.y) <= 1)) {
@@ -339,8 +442,24 @@ export function fireEvent(S, eventId) {
     log(S, 'The shrine glows brighter — light radius grows. Seize it!');
   } else if (eventId === 'storm') {
     S.storm = 2;
+  } else if (eventId === 'blizzard') {
+    S.blizzard = 2;
+    for (const h of heroes(S)) h.moveBuff -= 1;
+    log(S, 'Blizzard: -10 hit for everyone, heroes slowed this round.');
+  } else if (eventId === 'eruption') {
+    for (const u of [...heroes(S), ...foes(S)]) {
+      const nearCrack = tileAt(S, u.x, u.y) === 'X'
+        || [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => tileAt(S, u.x + dx, u.y + dy) === 'X');
+      if (nearCrack) { dealDamage(S, u, 5, 'ERUPTION -5'); u.burn = Math.max(u.burn, 2); }
+      else if (!isLit(S, u.x, u.y)) dealDamage(S, u, 3, 'ASH -3');
+    }
+  } else if (eventId === 'tidesurge') {
+    for (const u of [...heroes(S), ...foes(S)]) {
+      if (tileAt(S, u.x, u.y) === '~') { dealDamage(S, u, 6, 'SURGE -6'); log(S, `The surge battered ${u.name} in the ford!`); }
+    }
+    S.lightBonus = Math.max(0, S.lightBonus);
   } else if (eventId === 'bossraid') {
-    const boss = BOSSES[Math.min(2, Math.floor(S.mapIdx / 6))];
+    const boss = BOSSES[Math.min(BOSSES.length - 1, Math.floor(S.mapIdx / 5))];
     for (const [bx, by] of [[9, 3], [9, 4], [10, 3], [8, 3], [9, 2]]) {
       if (!unitAt(S, bx, by) && terrainAt(S, bx, by).move < 99) {
         S.units.push(mkUnit('enemy', boss, bx, by, { maxHp: boss.hp, atk: boss.atk, def: boss.def, move: boss.move, range: boss.range, hit: boss.hit, lv: 5, enemyId: boss.id, boss: true }));
@@ -350,6 +469,7 @@ export function fireEvent(S, eventId) {
     }
   }
   refreshTurnOrder(S);
+  computeIntents(S);
   checkEnd(S);
 }
 
@@ -402,6 +522,17 @@ function startPlayerRound(S) {
   S.round++;
   S.phase = 'player';
   if (S.storm > 0) S.storm--;
+  if (S.blizzard > 0) S.blizzard--;
+  // status ticks: burn scorches through the round, poison ignores shields
+  for (const u of S.units) {
+    if (u.hp <= 0) continue;
+    if (u.burn > 0) { u.burn--; dealDamage(S, u, 3, 'BURN -3'); log(S, `${u.name} burns for 3.`); if (u.hp <= 0) onKill(S, u, u); }
+    if (u.hp > 0 && u.poison > 0) {
+      u.poison--; u.hp = Math.max(0, u.hp - 2); u.flash = 1;
+      floater(S, u.x, u.y, 'POISON -2', '#8aff6a'); log(S, `Poison saps ${u.name} for 2 (through shields).`);
+      if (u.hp <= 0) onKill(S, u, u);
+    }
+  }
   for (const u of S.units) {
     u.acted = false; u.moved = false; u.moveBuff = 0; u.prevPos = null;
     u.cds = u.cds.map(c => Math.max(0, c - 1));
@@ -418,7 +549,12 @@ function startPlayerRound(S) {
     S.bossSummoned = true; log(S, 'THE GLOAM KING summons gloamlings!');
     fireEvent(S, 'ambush');
   }
+  const boss4 = foes(S).find(u => u.enemyId === 'boss4');
+  if (boss4 && S.round % 3 === 0) { log(S, 'CALDERA WYRM shakes the rim — eruption!'); fireEvent(S, 'eruption'); }
+  const boss5 = foes(S).find(u => u.enemyId === 'boss5');
+  if (boss5 && S.round % 3 === 0) { log(S, 'THE DROWNED BELL tolls — tide surge!'); fireEvent(S, 'tidesurge'); }
   refreshTurnOrder(S);
+  computeIntents(S);
   checkEnd(S);
 }
 export function endTurn(S) {
@@ -440,6 +576,7 @@ export function endBattle(S, won, reason) {
   S.phase = won ? 'won' : 'lost';
   const reward = won ? 80 + S.mapIdx * 15 + heroes(S).length * 10 : 15;
   S.profile.coins += reward;
+  if (won && S.mode === 'bossrush') S.profile.rushBest = Math.max(S.profile.rushBest || 0, S.rushWave + 1);
   if (won) {
     S.profile.wins++;
     S.profile.cleared[S.mapIdx] = true;
@@ -458,6 +595,7 @@ export function snapshot(S) {
     heroes: heroes(S).map(u => ({ name: u.name, x: u.x, y: u.y, hp: u.hp, maxHp: u.maxHp, acted: u.acted, lv: u.lv })),
     foes: foes(S).map(u => ({ name: u.name, x: u.x, y: u.y, hp: u.hp, boss: u.boss })),
     selected: selected(S)?.name || null, event: S.eventBanner?.name || null,
+    mode: S.mode, rushWave: S.rushWave, intents: Object.keys(S.intents || {}).length,
     result: S.result, log: S.log.slice(0, 3),
   };
 }

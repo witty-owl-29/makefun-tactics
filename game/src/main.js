@@ -4,8 +4,9 @@
 import {
   createBattle, newProfile, heroLevel, selectUnit, moveUnit, attack, useSkill, useItem,
   waitUnit, undoMove, endTurn, fireEvent, unitAt, selected, heroes, foes, snapshot, reachable,
+  forecast, computeIntents,
 } from './engine-combat.js';
-import { CLASSES, ITEMS, SKILLS } from './data-units.js';
+import { CLASSES, ITEMS, SKILLS, countAllContent } from './data-units.js';
 import { MAPS } from './data-maps.js';
 import { drawBackdrop, drawBoard, BOARD } from './render-board.js';
 import { drawHeader, drawTurnStrip, drawFooterCounts, drawBattlePanel, drawCampaign, drawRoster, drawShop, drawHelp, drawResult } from './render-ui.js';
@@ -33,9 +34,9 @@ const shot = params.get('shot');
 let S = createBattle(loadProfile(), { mapIdx: 0, seed: 4242 });
 if (shot) setupShot(Number(shot));
 
-function startBattle(mapIdx, mode = S.mode, difficulty = S.difficulty, seed) {
+function startBattle(mapIdx, mode = S.mode, difficulty = S.difficulty, seed, rushWave = 0) {
   const profile = S.profile;
-  S = createBattle(profile, { mapIdx, mode, difficulty, seed: seed ?? (9000 + mapIdx * 131 + profile.wins * 17) });
+  S = createBattle(profile, { mapIdx, mode, difficulty, rushWave, seed: seed ?? (9000 + mapIdx * 131 + profile.wins * 17) });
   saveProfile();
   announce(`${S.map.name}. Your turn.`);
 }
@@ -45,42 +46,52 @@ function announce(msg) { if (statusEl) statusEl.textContent = msg; }
 // paths a player uses (select, move, forecast, event), frozen for the shot.
 function setupShot(n) {
   const profile = newProfile();
-  profile.coins = 640; profile.unlocked = 18;
-  profile.cleared = { 0: true, 1: true, 2: true, 3: true, 4: true };
-  profile.inventory = { potion: 3, elixir: 1, tonic: 2, bomb: 2, ward: 1 };
+  profile.coins = 640; profile.unlocked = 24;
+  profile.cleared = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true };
+  profile.inventory = { potion: 3, elixir: 1, tonic: 2, bomb: 2, ward: 1, flare: 1 };
+  profile.squad = ['warden', 'tidecaller', 'stormherald', 'lancer', 'cleric', 'rime'];
   for (const c of CLASSES) { const L = heroLevel(profile, c.id); L.lv = 3; L.xp = 40; }
   if (n === 1) {
-    S = createBattle(profile, { mapIdx: 0, seed: 4242 });
-    // mid-battle tableau: heroes advanced into the light, warden selected
-    // with move overlay showing, lethal forecast open on the raider
-    const [warden, archer, pyro, lancer, cleric, banner] = heroes(S);
+    // Tideglass Harbor mid-battle: LINK setup on the revenant, intent
+    // arrows up, status chips showing, tide-surge strip under the board
+    S = createBattle(profile, { mapIdx: 20, seed: 4242 });
+    S.round = 3;
+    const [warden, tide, storm, lancer, cleric, rime] = heroes(S);
     const place = (u, x, y) => { u.x = x; u.y = y; };
-    place(warden, 4, 3); place(archer, 3, 2); place(pyro, 2, 4);
-    place(lancer, 4, 5); place(cleric, 1, 5); place(banner, 2, 2);
-    const foe = foes(S).find(u => u.name === 'Road Raider') || foes(S)[0];
-    foe.x = 5; foe.y = 3; foe.hp = 9;
-    const foe2 = foes(S)[0]; foe2.x = 8; foe2.y = 2;
+    place(warden, 6, 3); place(tide, 3, 2); place(storm, 2, 4);
+    place(lancer, 7, 4); place(cleric, 1, 5); place(rime, 3, 6);
+    warden.shield = 10; lancer.poison = 2; storm.hp = storm.maxHp - 6;
+    const foe = foes(S)[0];
+    foe.x = 7; foe.y = 3; foe.hp = 12; foe.burn = 2;
     selectUnit(S, warden);
     S.forecastId = foe.uid; S.cursor = { x: foe.x, y: foe.y };
-    fireEvent(S, 'festival');
+    fireEvent(S, 'tidesurge');
+    S.floaters = [];
+    S.forecastId = foe.uid;
   } else if (n === 2) {
-    S = createBattle(profile, { mapIdx: 5, seed: 4242 });
+    S = createBattle(profile, { mapIdx: 20, seed: 4242 });
     S.screen = 'campaign';
   } else if (n === 3) {
-    S = createBattle(profile, { mapIdx: 15, seed: 777 });
-    const [warden, archer, pyro, lancer, cleric, banner] = heroes(S);
+    // Caldera Rim boss fight: eruption strip, LINK ally beside the wyrm
+    S = createBattle(profile, { mapIdx: 19, seed: 777 });
+    S.round = 3;
+    const [warden, tide, storm, lancer, cleric, rime] = heroes(S);
     const place = (u, x, y) => { u.x = x; u.y = y; };
-    place(warden, 5, 4); place(archer, 3, 2); place(pyro, 5, 3);
-    place(lancer, 4, 5); place(cleric, 2, 5); place(banner, 3, 4);
+    place(warden, 2, 4); place(tide, 8, 5); place(storm, 1, 3);
+    place(lancer, 7, 3); place(cleric, 1, 5); place(rime, 2, 6);
+    lancer.burn = 2;
+    tide.shield = 8;
     const boss = foes(S).find(u => u.boss);
-    if (boss) { boss.x = 7; boss.y = 3; boss.hp = 41; }
-    selectUnit(S, pyro); pyro.moved = true;
+    if (boss) boss.hp = 46;
+    selectUnit(S, tide); tide.moved = true;
     S.forecastId = boss ? boss.uid : null;
-    S.cursor = boss ? { x: boss.x, y: boss.y } : { x: 7, y: 3 };
-    fireEvent(S, 'bossraid');
+    S.cursor = boss ? { x: boss.x, y: boss.y } : { x: 8, y: 3 };
+    fireEvent(S, 'eruption');
+    S.floaters = [];
+    S.forecastId = boss ? boss.uid : null;
   } else if (n === 4) {
-    S = createBattle(profile, { mapIdx: 0, seed: 4242 });
-    S.screen = 'shop';
+    S = createBattle(profile, { mapIdx: 20, seed: 4242 });
+    S.screen = 'roster';
   }
 }
 
@@ -139,7 +150,7 @@ function clickTile(x, y) {
   if (occ && occ.side === 'hero') { selectUnit(S, occ); return; }
   if (occ && occ.side === 'enemy' && sel && sel.side === 'hero' && !sel.acted) {
     const d = Math.abs(occ.x - sel.x) + Math.abs(occ.y - sel.y);
-    const inRange = d >= 1 && d <= sel.range + (S.map.rows[sel.y][sel.x] === 'H' ? 1 : 0);
+    const inRange = d >= 1 && d <= sel.range + (['H', 'P'].includes(S.map.rows[sel.y][sel.x]) ? 1 : 0);
     if (inRange && S.forecastId === occ.uid) {
       attack(S, sel, occ); S.forecastId = null; afterAction(sel); return;
     }
@@ -172,21 +183,24 @@ function handleButton(id) {
   else if (id === 'tab-help') S.screen = 'help';
   else if (id === 'endturn' && S.phase === 'player' && !S.result) { endTurn(S); saveProfile(); }
   else if (id === 'restart') startBattle(S.mapIdx);
-  else if (id === 'next-map') startBattle(S.result?.won ? Math.min(MAPS.length - 1, S.mapIdx + 1) : S.mapIdx);
+  else if (id === 'next-map') {
+    if (S.mode === 'bossrush' && S.result?.won) startBattle(S.mapIdx, 'bossrush', S.difficulty, undefined, (S.rushWave + 1) % 5);
+    else startBattle(S.result?.won ? Math.min(MAPS.length - 1, S.mapIdx + 1) : S.mapIdx);
+  }
   else if (id === 'wait') { const sel = selected(S); if (sel) { waitUnit(S, sel); afterAction(sel); } }
   else if (id === 'undo') { const sel = selected(S); if (sel) undoMove(S, sel); }
   else if (id.startsWith('skill-')) {
     const idx = Number(id.slice(6)), sel = selected(S);
     if (sel) {
       // self/ally skills resolve at once; targeted skills arm for a click
-      const needsTarget = ['power', 'stun', 'drain', 'aoe'].includes((SKILLS[sel.classId] || [])[idx]?.kind || '');
+      const needsTarget = ['power', 'stun', 'drain', 'aoe', 'burn', 'poison', 'push', 'chain'].includes((SKILLS[sel.classId] || [])[idx]?.kind || '');
       if (needsTarget) S.skillArmed = S.skillArmed === idx ? -1 : idx;
       else if (useSkill(S, sel, idx, sel)) afterAction(sel);
     }
   } else if (id.startsWith('item-')) {
     const itemId = id.slice(5), sel = selected(S), item = ITEMS.find(i => i.id === itemId);
     if (sel && item) {
-      if (item.kind === 'aoe') S.itemArmed = S.itemArmed === itemId ? null : itemId;
+      if (['aoe', 'frostaoe', 'burnaoe'].includes(item.kind)) S.itemArmed = S.itemArmed === itemId ? null : itemId;
       else if (useItem(S, sel, itemId, sel)) afterAction(sel);
     }
   } else if (id.startsWith('map-')) startBattle(Number(id.slice(4)), 'campaign');
@@ -196,6 +210,7 @@ function handleButton(id) {
     const day = Math.floor(Date.now() / 86400000);
     startBattle(day % MAPS.length, 'daily', S.difficulty, day * 97 + 13);
   } else if (id === 'skirmish-start') startBattle(Math.floor(Math.random() * MAPS.length), 'skirmish');
+  else if (id === 'bossrush-start') startBattle(19, 'bossrush', S.difficulty, undefined, 0);
   else if (id.startsWith('class-')) {
     const cid = id.slice(6), squad = S.profile.squad;
     if (squad.includes(cid)) { if (squad.length > 3) S.profile.squad = squad.filter(c => c !== cid); }
@@ -215,6 +230,7 @@ function handleButton(id) {
         if (item.kind === 'permAtk') L.atk += item.power;
         if (item.kind === 'permHp') L.hp += item.power;
         if (item.kind === 'permHit') L.hit += item.power;
+        if (item.kind === 'permRange') L.range = (L.range || 0) + item.power;
         announce(`${item.name} equipped by ${CLASSES.find(c => c.id === target).name} (permanent).`);
       } else {
         S.profile.inventory[item.id] = (S.profile.inventory[item.id] || 0) + 1;
@@ -249,5 +265,8 @@ window.__game = {
   selectHero: i => { const h = heroes(S)[i]; if (h) selectUnit(S, h); return h?.name; },
   reachableCount: () => { const sel = selected(S); return sel ? reachable(S, sel).size : 0; },
   fireEvent: id => fireEvent(S, id),
+  content: () => ({ ...countAllContent(), maps: MAPS.length }),
+  forecast: (a, d) => forecast(S, a, d),
+  intents: () => computeIntents(S),
   state: () => S,
 };

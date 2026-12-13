@@ -86,6 +86,34 @@ function drawWeapon(ctx, weapon, x, y, s, trim, facing) {
     ctx.fillStyle = steel;
     ctx.beginPath(); ctx.moveTo(7, -20); ctx.quadraticCurveTo(19, -16, 17, -5);
     ctx.quadraticCurveTo(11, -9, 7, -8); ctx.closePath(); ctx.fill();
+  } else if (weapon === 'trident') {
+    ctx.strokeStyle = '#2a7a8a'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(-2, 10); ctx.lineTo(8, -14); ctx.stroke();
+    ctx.strokeStyle = steel; ctx.lineWidth = 2.6;
+    for (const dx of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(8 + dx * 0.7, -14); ctx.lineTo(10 + dx, -24); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(3, -15); ctx.lineTo(14, -15); ctx.stroke();
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(8, -11, 2.6, 0, 7); ctx.fill();
+  } else if (weapon === 'rapier') {
+    ctx.strokeStyle = '#cfeaff'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(17, -13); ctx.stroke();
+    ctx.strokeStyle = gold; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(1, -1, 5, -0.6, 2.4); ctx.stroke();
+    ctx.fillStyle = '#b8e2ff'; ctx.beginPath(); ctx.arc(17, -13, 2.2, 0, 7); ctx.fill();
+  } else if (weapon === 'flask') {
+    ctx.strokeStyle = wood; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(7, -8); ctx.stroke();
+    const fg = ctx.createRadialGradient(10, -14, 1, 10, -14, 9);
+    fg.addColorStop(0, '#d8ffb0'); fg.addColorStop(0.6, '#6ac83d'); fg.addColorStop(1, 'rgba(80,180,40,0.15)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(10, -13, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3d6a24'; ctx.fillRect(7.5, -24, 5, 5);
+    ctx.fillStyle = '#ffb86a'; ctx.beginPath(); ctx.arc(7, -16, 2, 0, 7); ctx.arc(13, -10, 1.6, 0, 7); ctx.fill();
+  } else if (weapon === 'fan') {
+    ctx.fillStyle = gold; ctx.strokeStyle = '#8a6a1a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, 2);
+    ctx.arc(0, 2, 17, -2.5, -0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#8a6a1a';
+    for (const a of [-2.3, -1.9, -1.5, -1.1]) { ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(Math.cos(a) * 17, 2 + Math.sin(a) * 17); ctx.stroke(); }
+    ctx.fillStyle = '#7a3dd9'; ctx.beginPath(); ctx.arc(6, -9, 2.6, 0, 7); ctx.fill();
   } else if (weapon === 'fang') {
     ctx.fillStyle = '#f2ead8';
     for (const dx of [2, 8]) {
@@ -105,6 +133,30 @@ export function drawUnitFigure(ctx, u, cx, cyFeet, s = 1, opts = {}) {
   // soft shadow
   ctx.fillStyle = 'rgba(10,8,24,0.4)';
   ctx.beginPath(); ctx.ellipse(0, 1, 17, 5, 0, 0, 7); ctx.fill();
+  // boss silhouettes: wyrm wings, drowned bell, ember crown of flame
+  if (u.enemyId === 'boss4') {
+    ctx.fillStyle = 'rgba(122,32,16,0.92)';
+    for (const d of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(d * 8, -36);
+      ctx.quadraticCurveTo(d * 30, -58, d * 34, -34);
+      ctx.quadraticCurveTo(d * 24, -40, d * 26, -24);
+      ctx.quadraticCurveTo(d * 16, -30, d * 10, -20);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#ffb86a';
+    ctx.beginPath(); ctx.moveTo(-4, -56); ctx.quadraticCurveTo(0, -70, 4, -56); ctx.quadraticCurveTo(0, -60, -4, -56); ctx.fill();
+  } else if (u.enemyId === 'boss5') {
+    ctx.strokeStyle = 'rgba(140,220,240,0.8)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(0, -34, 24, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#c8a84a';
+    ctx.beginPath(); ctx.moveTo(-9, -62); ctx.quadraticCurveTo(0, -74, 9, -62);
+    ctx.lineTo(11, -52); ctx.lineTo(-11, -52); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a6a24'; ctx.beginPath(); ctx.arc(0, -49, 3.4, 0, 7); ctx.fill();
+  } else if (u.boss) {
+    const aura = ctx.createRadialGradient(0, -32, 4, 0, -32, 34);
+    aura.addColorStop(0, 'rgba(255,90,70,0.28)'); aura.addColorStop(1, 'rgba(255,90,70,0)');
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -32, 34, 0, 7); ctx.fill();
+  }
   // cloak / robe body with gradient
   const g = ctx.createLinearGradient(0, -44, 0, 0);
   g.addColorStop(0, u.cloak); g.addColorStop(1, shade(u.cloak, -42));
@@ -173,20 +225,27 @@ export function drawUnitFigure(ctx, u, cx, cyFeet, s = 1, opts = {}) {
 }
 export function drawHpBar(ctx, u, cx, y, w) {
   const pct = Math.max(0, u.hp / u.maxHp);
-  ctx.fillStyle = 'rgba(12,10,24,0.82)'; rr(ctx, cx - w / 2 - 1.5, y - 1.5, w + 3, 9, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(12,10,24,0.85)'; rr(ctx, cx - w / 2 - 1.5, y - 1.5, w + 3, 11, 5); ctx.fill();
   ctx.fillStyle = u.side === 'hero' ? '#57d977' : u.side === 'keeper' ? '#ffd76a' : '#e2543e';
-  if (pct > 0) { rr(ctx, cx - w / 2, y, Math.max(5, w * pct), 6, 3); ctx.fill(); }
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px system-ui, sans-serif';
+  if (pct > 0) { rr(ctx, cx - w / 2, y, Math.max(5, w * pct), 8, 4); ctx.fill(); }
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10.5px system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(`${u.hp}`, cx, y + 3.2);
-  if (u.shield > 0) {
-    ctx.fillStyle = '#8ad4ff'; ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.fillText(`⛨${u.shield}`, cx + w / 2 + 13, y + 3.2);
-  }
-  if (u.stun > 0) {
-    ctx.fillStyle = '#c9b8ff'; ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillText('✦STUN', cx, y - 9);
-  }
+  // status chips in a row above the bar: shield / burn / poison / stun
+  const chips = [];
+  if (u.shield > 0) chips.push([`⛨${u.shield}`, '#8ad4ff']);
+  if (u.burn > 0) chips.push([`🔥${u.burn}`, '#ffb86a']);
+  if (u.poison > 0) chips.push([`☠${u.poison}`, '#8aff6a']);
+  if (u.stun > 0) chips.push(['✦STUN', '#c9b8ff']);
+  ctx.font = 'bold 10.5px system-ui, sans-serif';
+  const widths = chips.map(([label]) => ctx.measureText(label).width + 9);
+  let chipX = cx - widths.reduce((n, v) => n + v, 0) / 2;
+  chips.forEach(([label, color], i) => {
+    ctx.fillStyle = 'rgba(12,10,24,0.88)'; rr(ctx, chipX, y - 18, widths[i], 13, 6); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.2; rr(ctx, chipX, y - 18, widths[i], 13, 6); ctx.stroke();
+    ctx.fillStyle = color; ctx.fillText(label, chipX + widths[i] / 2, y - 11.2);
+    chipX += widths[i] + 2;
+  });
 }
 export function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
