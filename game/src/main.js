@@ -200,7 +200,7 @@ function handleButton(id) {
   } else if (id.startsWith('item-')) {
     const itemId = id.slice(5), sel = selected(S), item = ITEMS.find(i => i.id === itemId);
     if (sel && item) {
-      if (['aoe', 'frostaoe', 'burnaoe'].includes(item.kind)) S.itemArmed = S.itemArmed === itemId ? null : itemId;
+      if (['aoe', 'frostaoe', 'burnaoe', 'poisonaoe'].includes(item.kind)) S.itemArmed = S.itemArmed === itemId ? null : itemId;
       else if (useItem(S, sel, itemId, sel)) afterAction(sel);
     }
   } else if (id.startsWith('map-')) startBattle(Number(id.slice(4)), 'campaign');

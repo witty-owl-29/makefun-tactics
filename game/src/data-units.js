@@ -73,6 +73,8 @@ export const ENEMIES = [
   { id:'serpent',   name:'Ember Serpent', weapon:'fang',     cloak:'#d94a2a', hp:26, atk:14, def:3, move:6, range:1, hit:88 },
   { id:'lanternmoth', name:'Lantern Moth', weapon:'orb',    cloak:'#c9a83d', hp:20, atk:12, def:1, move:6, range:2, hit:89 },
   { id:'tidehound', name:'Tide Hound',     weapon:'fang',   cloak:'#2a7a9a', hp:24, atk:13, def:3, move:6, range:1, hit:88 },
+  { id:'glasswasp', name:'Glass Wasp',     weapon:'fang',   cloak:'#7ad4c8', hp:17, atk:11, def:0, move:7, range:1, hit:91 },
+  { id:'runebinder', name:'Rune Binder',   weapon:'orb',    cloak:'#5a3d9a', hp:24, atk:13, def:3, move:4, range:2, hit:88 },
 ];
 
 export const BOSSES = [
@@ -104,6 +106,8 @@ export const ITEMS = [
   { id:'lens',    name:'Long Lens',      price:160, desc:'+1 range, permanent', kind:'permRange', power:1 },
   { id:'stardraught', name:'Star Draught', price:75,  desc:'Heal 24 HP',        kind:'heal',   power:24 },
   { id:'aegislantern', name:'Aegis Lantern', price:95, desc:'Shield 22',         kind:'shield', power:22 },
+  { id:'venombomb', name:'Venom Bomb',     price:85,  desc:'5 dmg + poison',    kind:'poisonaoe', power:5 },
+  { id:'stormtonic', name:'Storm Tonic',   price:85,  desc:'+6 ATK, battle',    kind:'rally',  power:6 },
 ];
 
 export const EVENTS = [
@@ -116,6 +120,8 @@ export const EVENTS = [
   { id:'blizzard',name:'BLIZZARD',       desc:'Snow blinds everyone: -10 hit, heroes slowed!' },
   { id:'eruption',name:'ERUPTION',       desc:'Ember cracks flare: exposed units burn!' },
   { id:'tidesurge',name:'TIDE SURGE',    desc:'The ford floods: wading units take 6 damage!' },
+  { id:'lanternsurge', name:'LANTERN SURGE', desc:'Lit heroes gain +2 ATK and shield 6!' },
+  { id:'bellquake', name:'BELLQUAKE',     desc:'The great bell tolls: exposed units take 4!' },
 ];
 
 export const MODES = [

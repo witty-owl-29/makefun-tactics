@@ -256,25 +256,25 @@ export function drawRoster(ctx, S, ui) {
 
 export function drawShop(ctx, S, ui) {
   panel(ctx, 12, 106, 1256, 626);
-  text(ctx, `🛒 SHOP & CODEX — 18 items · 9 events · 🪙 ${S.profile.coins} coins`, 36, 130, 20, '#ffd76a', 'left', true);
+  text(ctx, `🛒 SHOP & CODEX — 22 items · 11 events · 🪙 ${S.profile.coins} coins`, 36, 130, 20, '#ffd76a', 'left', true);
   ITEMS.forEach((item, i) => {
     const col = i % 6, row = Math.floor(i / 6);
-    const x = 36 + col * 208, y = 146 + row * 100;
+    const x = 36 + col * 208, y = 144 + row * 76;
     const owned = S.profile.inventory[item.id] || 0;
     const afford = S.profile.coins >= item.price;
-    ctx.fillStyle = 'rgba(40,32,76,0.95)'; rr(ctx, x, y, 196, 92, 11); ctx.fill();
+    ctx.fillStyle = 'rgba(40,32,76,0.95)'; rr(ctx, x, y, 196, 68, 11); ctx.fill();
     ctx.strokeStyle = afford ? 'rgba(255,215,106,0.55)' : 'rgba(140,140,170,0.4)'; ctx.lineWidth = 1.8;
-    rr(ctx, x, y, 196, 92, 11); ctx.stroke();
+    rr(ctx, x, y, 196, 68, 11); ctx.stroke();
     const icon = item.kind.startsWith('perm') ? '✦' : item.kind === 'heal' || item.kind === 'cure' ? '🧪'
       : item.kind.includes('aoe') ? '💣' : item.kind === 'revive' ? '🪶' : item.kind === 'flare' ? '🏮' : '🎒';
     text(ctx, icon, x + 24, y + 26, 22, '#ffffff', 'center');
     text(ctx, item.name, x + 46, y + 18, 13, '#ffffff', 'left', true);
     text(ctx, item.desc, x + 12, y + 42, 11, '#c9d4ff');
-    text(ctx, owned ? `Owned ×${owned}` : '—', x + 12, y + 74, 11.5, '#8affc1', 'left', true);
-    button(ctx, ui, `buy-${item.id}`, x + 104, y + 56, 82, 30, `🪙${item.price}`, { size: 13, disabled: !afford });
+    text(ctx, owned ? `Owned ×${owned}` : '—', x + 12, y + 60, 11.5, '#8affc1', 'left', true);
+    button(ctx, ui, `buy-${item.id}`, x + 104, y + 36, 82, 26, `🪙${item.price}`, { size: 13, disabled: !afford });
   });
   const y = 458;
-  text(ctx, 'SPECIAL EVENTS — 9 of them, firing on round 3 with real effects:', 36, y, 15, '#ffd76a', 'left', true);
+  text(ctx, 'SPECIAL EVENTS — 11 of them, firing on round 3 with real effects:', 36, y, 15, '#ffd76a', 'left', true);
   EVENTS.forEach((ev, i) => {
     const x = 36 + (i % 3) * 410, yy = y + 14 + Math.floor(i / 3) * 48;
     panel(ctx, x, yy, 396, 42, 'rgba(58,26,52,0.92)');
@@ -298,7 +298,7 @@ export function drawHelp(ctx, S, ui) {
     ['Skills', '3 per class (48 total): burn, poison, push, chain lightning, stun, drain, rally, cleanse… with cooldowns.'],
     ['Status', '🔥 burn -3/round · ☠ poison -2 through shields · ⛨ shield absorbs · ✦ stun skips a turn. Cleanse cures all.'],
     ['Terrain', 'Forest +2 DEF · Hill +range/dmg · High ledge +15 hit · Ford -10 hit · Fort +3 DEF · Shrine heals · Lantern = light.'],
-    ['Events', 'Round 3 fires 1 of 9 events: Ambush, Arrow Rain, Festival, Gate, Storm, Boss Raid, Blizzard, Eruption, Tide Surge.'],
+    ['Events', 'Round 3 fires 1 of 11 events: Ambush, Arrows, Festival, Gate, Storm, Boss Raid, Blizzard, Eruption, Tide, Lantern Surge, Bellquake.'],
     ['Modes', 'Campaign (24 maps) · Skirmish · Daily Seed · Boss Rush (5 bosses back to back). 3 difficulties, AI hunts weak heroes.'],
     ['Keys', 'Arrows cursor · Enter select/confirm · W wait · E end turn · Esc cancel · M sound on/off.'],
   ];

@@ -5,7 +5,7 @@
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/witty-owl-29/makefun-tactics/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 
 Turn-based grid tactics in the browser: 16 hero classes, 48 skills, 24 maps,
-30 enemy kinds, 5 bosses, 20 items, 9 special events, 4 modes, 3 difficulties.
+32 enemy kinds, 5 bosses, 22 items, 11 special events, 4 modes, 3 difficulties.
 LINK combos (allies beside a foe strike together) and red intent arrows that
 telegraph who every enemy hunts next.
 
@@ -24,8 +24,10 @@ open the file in desktop Chrome. No network, no build step.
 - Skills (keys 1/2/3), items, wait (W), undo move, end turn (E), arrows + Enter.
 - Campaign (24 maps), Skirmish, Daily Seed, Boss Rush (5 bosses back to back).
   Story / Normal / Legend difficulty.
-- Round 3 fires 1 of 9 special events: Ambush, Arrow Rain, Lantern Festival,
-  The Gate Opens, Gloam Storm, Boss Raid, Blizzard, Eruption, or Tide Surge.
+- Round 3 fires 1 of 11 special events: Ambush, Arrow Rain, Lantern Festival,
+  The Gate Opens, Gloam Storm, Boss Raid, Blizzard, Eruption, Tide Surge,
+  Lantern Surge (lit heroes +2 ATK, shield 6), or Bellquake (exposed units
+  take 4, forest and fort shelter).
 - Terrain that changes the plan: forest cover, hills, high ledges (+15 hit),
   shallow fords (-10 hit wading), ember cracks (burn), forts, shrines, lanterns.
 - Status effects with icons: burn, poison (through shields), shield, stun.

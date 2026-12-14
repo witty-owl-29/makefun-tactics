@@ -381,12 +381,13 @@ export function useItem(S, unit, itemId, target) {
     floater(S, fallen.x, fallen.y, 'REVIVED!', '#ffd76a'); sfx.heal();
     log(S, `${fallen.name} rises again with ${fallen.hp} HP!`);
   }
-  else if (item.kind === 'frostaoe' || item.kind === 'burnaoe') {
+  else if (item.kind === 'frostaoe' || item.kind === 'burnaoe' || item.kind === 'poisonaoe') {
     const center = target || unit;
     for (const v of foes(S).filter(e => Math.abs(e.x - center.x) + Math.abs(e.y - center.y) <= 1)) {
       dealDamage(S, v, item.power);
       if (v.hp > 0 && item.kind === 'frostaoe') { v.stun = 1; floater(S, v.x, v.y, 'STUNNED', '#b8e2ff'); }
       if (v.hp > 0 && item.kind === 'burnaoe') { v.burn = Math.max(v.burn, 2); floater(S, v.x, v.y, 'BURNING!', '#ffb86a'); }
+      if (v.hp > 0 && item.kind === 'poisonaoe') { v.poison = Math.max(v.poison, 3); floater(S, v.x, v.y, 'POISONED!', '#8aff6a'); }
       if (v.hp <= 0) onKill(S, unit, v);
     }
     log(S, `${unit.name} threw a ${item.name}!`);
@@ -458,6 +459,17 @@ export function fireEvent(S, eventId) {
       if (tileAt(S, u.x, u.y) === '~') { dealDamage(S, u, 6, 'SURGE -6'); log(S, `The surge battered ${u.name} in the ford!`); }
     }
     S.lightBonus = Math.max(0, S.lightBonus);
+  } else if (eventId === 'lanternsurge') {
+    for (const h of heroes(S)) {
+      if (isLit(S, h.x, h.y)) { h.atkBuff += 2; h.shield += 6; floater(S, h.x, h.y, 'SURGE +2 ATK', '#ffe9a8'); }
+    }
+    log(S, 'Lantern surge: heroes standing in light gain +2 ATK and shield 6.');
+  } else if (eventId === 'bellquake') {
+    for (const u of [...heroes(S), ...foes(S)]) {
+      const tile = tileAt(S, u.x, u.y);
+      if (tile !== 'F' && tile !== 'T') dealDamage(S, u, 4, 'QUAKE -4');
+    }
+    log(S, 'Bellquake: forest and fort shelter their units, everyone else takes 4.');
   } else if (eventId === 'bossraid') {
     const boss = BOSSES[Math.min(BOSSES.length - 1, Math.floor(S.mapIdx / 5))];
     for (const [bx, by] of [[9, 3], [9, 4], [10, 3], [8, 3], [9, 2]]) {
