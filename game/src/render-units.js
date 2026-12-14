@@ -221,7 +221,7 @@ export function drawUnitFigure(ctx, u, cx, cyFeet, s = 1, opts = {}) {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  if (opts.hpBar !== false) drawHpBar(ctx, u, cx, cyFeet - 64 * s, 50 * s);
+  if (opts.hpBar !== false) drawHpBar(ctx, u, cx, cyFeet - 62 * s, 44 * s);
 }
 export function drawHpBar(ctx, u, cx, y, w) {
   const pct = Math.max(0, u.hp / u.maxHp);

@@ -278,7 +278,7 @@ export function drawBoard(ctx, S, t) {
     const ex = b.cx - ux * 30, ey = b.cy - 18 - uy * 30;
     if (len < 70) continue;
     ctx.strokeStyle = intent.lethal ? 'rgba(255,60,40,0.98)' : 'rgba(255,106,85,0.85)';
-    ctx.lineWidth = intent.lethal ? 3.6 : 2.9; ctx.setLineDash([7, 6]);
+    ctx.lineWidth = intent.lethal ? 4.4 : 3.6; ctx.setLineDash([7, 6]);
     ctx.beginPath(); ctx.moveTo(sx, sy);
     ctx.quadraticCurveTo((sx + ex) / 2, Math.min(sy, ey) - 26, ex, ey); ctx.stroke();
     ctx.setLineDash([]);
@@ -338,7 +338,7 @@ export function drawBoard(ctx, S, t) {
       ctx.beginPath(); ctx.ellipse(cx, cy + 24, 28 + Math.sin(t / 180) * 2.5, 10.5, 0, 0, 7); ctx.stroke();
     }
     const bob = u.side === 'hero' && !u.acted && S.phase === 'player' ? Math.sin(t / 320 + u.uid * 2) * 1.8 : 0;
-    drawUnitFigure(ctx, u, cx, cy + 26 + bob, u.boss ? 1.5 : 1.22);
+    drawUnitFigure(ctx, u, cx, cy + 24 + bob, u.boss ? 1.42 : 1.1);
     if (u.boss) {
       ctx.fillStyle = 'rgba(58,16,20,0.94)'; rr(ctx, cx - 30, cy + 30, 60, 17, 8); ctx.fill();
       ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.6; rr(ctx, cx - 30, cy + 30, 60, 17, 8); ctx.stroke();
