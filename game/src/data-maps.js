@@ -88,7 +88,7 @@ export const MAPS = [
     [['boss4',8,3],['cinderimp',9,2],['serpent',7,5],['cinderimp',9,6],['pyre',10,4]], 'eruption'),
   M('21. Tideglass Harbor','tide','seize',
     ['..F.WW..P..','.L..~~..L..','....~~..F..','.P..~~..S..','....~~.....','..F.~~..^^.','.C..~~..C..','....L..F...'],
-    [['revenant',8,2],['revenant',8,5],['drowned',9,3],['archer_e',10,1],['harpy',7,6],['raider',9,6]], 'tidesurge'),
+    [['revenant',8,2],['tidehound',8,5],['drowned',9,3],['lanternmoth',10,1],['harpy',7,6],['raider',9,6]], 'tidesurge'),
   M('22. Orchard of Bells','orchard','protect',
     ['F..L.FF.L.F','..FF....FF.','.F..PP..F..','....SS.....','.L..^^..L..','..FF.PP.FF.','....C..C...','F..L....L.F'],
     [['orchardwitch',8,2],['bellgolem',8,4],['spider',9,6],['shade',9,1],['hexer',10,5]], 'ambush'),

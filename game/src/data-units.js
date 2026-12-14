@@ -71,6 +71,8 @@ export const ENEMIES = [
   { id:'orchardwitch', name:'Orchard Witch', weapon:'staff', cloak:'#7a2e5a', hp:23, atk:13, def:2, move:4, range:2, hit:88 },
   { id:'drowned',   name:'Drowned Knight', weapon:'sword',   cloak:'#2e4a5a', hp:38, atk:13, def:7, move:3, range:1, hit:87 },
   { id:'serpent',   name:'Ember Serpent', weapon:'fang',     cloak:'#d94a2a', hp:26, atk:14, def:3, move:6, range:1, hit:88 },
+  { id:'lanternmoth', name:'Lantern Moth', weapon:'orb',    cloak:'#c9a83d', hp:20, atk:12, def:1, move:6, range:2, hit:89 },
+  { id:'tidehound', name:'Tide Hound',     weapon:'fang',   cloak:'#2a7a9a', hp:24, atk:13, def:3, move:6, range:1, hit:88 },
 ];
 
 export const BOSSES = [
@@ -100,6 +102,8 @@ export const ITEMS = [
   { id:'antidote', name:'Antidote Kit',  price:50,  desc:'Cure burn/poison +10 HP', kind:'cure', power:10 },
   { id:'plume',   name:'Phoenix Plume',  price:180, desc:'Revive a fallen hero', kind:'revive', power:30 },
   { id:'lens',    name:'Long Lens',      price:160, desc:'+1 range, permanent', kind:'permRange', power:1 },
+  { id:'stardraught', name:'Star Draught', price:75,  desc:'Heal 24 HP',        kind:'heal',   power:24 },
+  { id:'aegislantern', name:'Aegis Lantern', price:95, desc:'Shield 22',         kind:'shield', power:22 },
 ];
 
 export const EVENTS = [

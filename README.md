@@ -5,7 +5,7 @@
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/witty-owl-29/makefun-tactics/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 
 Turn-based grid tactics in the browser: 16 hero classes, 48 skills, 24 maps,
-28 enemy kinds, 5 bosses, 18 items, 9 special events, 4 modes, 3 difficulties.
+30 enemy kinds, 5 bosses, 20 items, 9 special events, 4 modes, 3 difficulties.
 LINK combos (allies beside a foe strike together) and red intent arrows that
 telegraph who every enemy hunts next.
 
